@@ -6,6 +6,8 @@ include coordinated breaking changes in a patch release; check entries before up
 
 ## [Unreleased]
 
+## [0.1.0] — 2026-12-10
+
 ### Added
 
 - `synology-chat` Converse driver for Synology Chat bots, moved from
@@ -28,4 +30,5 @@ driver from laravel-synology; both packages register the same name. Connection k
 `withRaw('synology-chat')` key and the button-post cache keys are unchanged. Download failures now
 throw `AttachmentException` instead of `DriverException`.
 
-[Unreleased]: https://github.com/sejongtf/converse-synology/commits/0.x
+[Unreleased]: https://github.com/sejongtf/converse-synology/compare/0.1.0...0.x
+[0.1.0]: https://github.com/sejongtf/converse-synology/releases/tag/0.1.0
