@@ -1,0 +1,16 @@
+* text=auto eol=lf
+
+# 배포물(composer --prefer-dist 가 받는 아카이브)에서 뺄 것들. 저장소에는 그대로 남는다.
+# 판단 기준은 "소비자의 프로세스 안에서 실행되는가" 하나다. 최상위에 경로를 더하면 어느 쪽인지 정한다.
+# 확인: git archive --format=tar HEAD | tar -t
+
+/.github            export-ignore
+/tests              export-ignore
+/phpunit.xml.dist   export-ignore
+/pint.json          export-ignore
+
+/.gitattributes     export-ignore
+/.gitignore         export-ignore
+
+/AGENTS.md          export-ignore
+/CONTRIBUTING.md    export-ignore

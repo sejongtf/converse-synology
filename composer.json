@@ -1,0 +1,63 @@
+{
+    "name": "sejongtf/converse-synology",
+    "description": "Synology Chat bot driver for Laravel Converse, calling SYNO.Chat.External with the bot token alone.",
+    "type": "library",
+    "keywords": ["laravel", "converse", "chatbot", "synology", "synology-chat", "dsm", "nas"],
+    "homepage": "https://github.com/sejongtf/converse-synology",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Minhyung Park",
+            "email": "minhyung.park@sejongtf.com",
+            "role": "Developer"
+        }
+    ],
+    "support": {
+        "issues": "https://github.com/sejongtf/converse-synology/issues",
+        "source": "https://github.com/sejongtf/converse-synology"
+    },
+    "require": {
+        "php": "^8.4",
+        "illuminate/cache": "^13.38",
+        "illuminate/contracts": "^13.38",
+        "illuminate/http": "^13.38",
+        "illuminate/support": "^13.38",
+        "laravel/converse": "^1.1",
+        "symfony/mime": "^7.4.19 || ^8.2"
+    },
+    "require-dev": {
+        "laravel/pint": "^1.30",
+        "orchestra/testbench": "^11.0",
+        "pestphp/pest": "^5.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "Sejongtf\\Converse\\Synology\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Sejongtf\\Converse\\Synology\\Tests\\": "tests/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Sejongtf\\Converse\\Synology\\ConverseSynologyServiceProvider"
+            ]
+        }
+    },
+    "config": {
+        "allow-plugins": {
+            "pestphp/pest-plugin": true
+        },
+        "sort-packages": true
+    },
+    "scripts": {
+        "lint": "pint",
+        "lint:test": "pint --test",
+        "test": "pest"
+    },
+    "minimum-stability": "dev",
+    "prefer-stable": true
+}

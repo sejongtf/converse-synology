@@ -1,0 +1,78 @@
+name: tests
+
+on:
+  push:
+    branches:
+      - main
+      - 0.x
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.4', '8.5']
+        # composer.lock 은 커밋하지 않는다(라이브러리 관례). 그래서 소비자가 실제로 만나는
+        # 두 끝을 모두 돌린다 — 제약의 하한과 상한. `lowest` 는 `^x.y` 제약이 실제 필요보다
+        # 느슨할 때 그것을 잡아낸다.
+        dependencies:
+          - { name: lowest, flag: '--prefer-lowest' }
+          - { name: highest, flag: '' }
+
+    name: PHP ${{ matrix.php }} · ${{ matrix.dependencies.name }} deps
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+          tools: composer:v2
+
+      - name: Install dependencies
+        run: composer update --prefer-stable --no-interaction --no-progress ${{ matrix.dependencies.flag }}
+
+      - name: Test
+        run: composer test
+
+  # 스타일과 정합성. 매트릭스를 돌 이유가 없어 한 조합만 쓴다 — 여기서 보는 것은
+  # 어느 PHP 에서 도느냐와 무관하다.
+  lint:
+    runs-on: ubuntu-latest
+    name: lint
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          coverage: none
+          tools: composer:v2
+
+      - name: Install dependencies
+        run: composer update --prefer-stable --no-interaction --no-progress
+
+      - name: Validate composer.json
+        run: composer validate --strict
+
+      # 문법 오류는 스타일 검사보다 먼저 걸러 낸다. Pint 는 파싱 못 하는 파일을
+      # 조용히 건너뛰므로, 이게 없으면 깨진 파일이 lint 를 통과한 것처럼 보인다.
+      - name: PHP syntax
+        run: find src tests -name '*.php' -print0 | xargs -0 -n1 -P4 php -l > /dev/null
+
+      # `lint` 가 아니라 `lint:test` 다 — CI 에서 파일을 고치면 안 된다.
+      - name: Code style
+        run: composer lint:test
