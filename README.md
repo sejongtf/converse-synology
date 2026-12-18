@@ -39,8 +39,10 @@ Add a connection to `config/converse.php` and bind it to a bot:
     'timeout' => 30,
     // Optional. Synology Chat rejects longer messages; they are split on line breaks.
     'max_length' => 2000,
-    // Optional. Cache store for posts with buttons; null uses the app default. Web and queue
-    // workers must share it.
+    // Optional. Sent once when Converse starts working on a message; false or '' turns it off.
+    'status_message' => env('SYNOLOGY_CHAT_STATUS_MESSAGE', '확인했습니다. 처리 중입니다…'),
+    // Optional. Cache store for posts with buttons and status messages; null uses the app
+    // default. Web and queue workers must share it.
     'cache_store' => null,
 ],
 ```
@@ -63,6 +65,7 @@ the outgoing URL.
 | Button click | `Action`, in the thread of the clicked post |
 | Slash command | `Command`; the reply goes to the user's bot conversation |
 | User list (bot token) | `getUser()`, `findUser()`, `openDirectMessage()` by user ID or username |
+| Status post (`status_message`) | `updateStatus()`, posted once per run |
 
 A bot can only post to users, so every thread's channel is the Synology Chat user ID, and a
 thread ID, when present, is the Chat thread. Linked accounts are keyed by the user ID.
@@ -92,6 +95,14 @@ thread ID, when present, is the Chat thread. Linked accounts are keyed by the us
   `converse.attachments.timeout` and stops as soon as it passes `converse.attachments.max_bytes`.
 - **Mentions** are written as `@u:<user_id>`, or `@username` when the user ID is unknown. Put a
   space before a mention.
+- **Status**: Synology Chat has no typing indicator, and a bot cannot react to a message, so
+  `updateStatus()` posts `status_message` when Converse starts working on a message. Agent bots
+  do this on their own; other handlers call `$thread->updateStatus()`. The post stays in the
+  conversation, as Chat has no bot API to delete it, so the driver posts it once per run and
+  ignores step statuses such as `Running search...`. Converse also gives agents an
+  `UpdateStatus` tool once the driver supports statuses; its step text is ignored too. Nothing
+  shows until a queue worker picks up the message, and the extra post makes `create post too
+  fast` a little likelier; a failed status post does not stop the reply.
 - **Rate limits**: when Chat answers `create post too fast` (or HTTP 429), the driver throws
   Converse's `RateLimitedException`, so Converse retries the turn a little later.
 

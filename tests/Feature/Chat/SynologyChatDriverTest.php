@@ -21,6 +21,8 @@ use Laravel\Converse\Cards\LinkButton;
 use Laravel\Converse\Cards\Select;
 use Laravel\Converse\Cards\Text;
 use Laravel\Converse\Enums\AttachmentType;
+use Laravel\Converse\Enums\Capability;
+use Laravel\Converse\Enums\ThreadStatus;
 use Laravel\Converse\Exceptions\AttachmentException;
 use Laravel\Converse\Exceptions\AttachmentTooLargeException;
 use Laravel\Converse\Exceptions\DriverException;
@@ -41,6 +43,10 @@ describe('registration', function () {
         expect($driver)->toBeInstanceOf(SynologyChatDriver::class)
             ->and($driver->connection())->toBe('synology-chat')
             ->and($driver->platform())->toBe(SynologyChatDriver::DRIVER);
+    });
+
+    it('supports thread statuses', function () {
+        expect(chatThread()->supports(Capability::UpdateStatus))->toBeTrue();
     });
 });
 
@@ -779,6 +785,73 @@ describe('threads', function () {
 
     it('routes a button click to the top level when its post is unknown', function () {
         expect([...chatDriver()->events(chatButtonPayload())][0]->thread()->id())->toBeNull();
+    });
+});
+
+describe('status', function () {
+    beforeEach(fn () => fakeChatApi(['succ' => ['user_id_post_map' => ['5' => 1234]]]));
+
+    it('posts the status message when Converse starts working', function (?ThreadStatus $status) {
+        chatDriver(['status_message' => '처리 중입니다…'])->updateStatus(chatThread(), $status);
+
+        expect(sentChatPayloads())->toBe([['user_ids' => [5], 'text' => '처리 중입니다…']]);
+    })->with([
+        'no status' => [null],
+        'thinking' => [ThreadStatus::Thinking],
+    ]);
+
+    it('posts the status message to the thread', function () {
+        chatDriver(['status_message' => '처리 중입니다…'])->updateStatus(chatThread('5', '42'));
+
+        expect(sentChatPayloads())->toBe([['user_ids' => [5], 'thread_id' => 42, 'text' => '처리 중입니다…']]);
+    });
+
+    it('ignores step statuses and idle', function (ThreadStatus|string $status) {
+        chatDriver(['status_message' => '처리 중입니다…'])->updateStatus(chatThread(), $status);
+
+        Http::assertNothingSent();
+    })->with([
+        'step' => ['Running search...'],
+        'idle' => [ThreadStatus::Idle],
+    ]);
+
+    it('posts once per run and thread', function () {
+        $driver = chatDriver(['status_message' => '처리 중입니다…']);
+
+        $driver->updateStatus(chatThread());
+        $driver->updateStatus(chatThread());
+        $driver->updateStatus(chatThread('5', '42'));
+        $driver->updateStatus(chatThread(), ThreadStatus::Idle);
+        $driver->updateStatus(chatThread());
+
+        expect(sentChatPayloads())->toBe([
+            ['user_ids' => [5], 'text' => '처리 중입니다…'],
+            ['user_ids' => [5], 'thread_id' => 42, 'text' => '처리 중입니다…'],
+            ['user_ids' => [5], 'text' => '처리 중입니다…'],
+        ]);
+    });
+
+    it('stays silent without a status message', function (mixed $message) {
+        chatDriver(['status_message' => $message])->updateStatus(chatThread());
+
+        Http::assertNothingSent();
+    })->with([
+        'missing' => [null],
+        'false' => [false],
+        'empty' => [''],
+        'blank' => ['  '],
+        'not a string' => [true],
+    ]);
+
+    it('is used by Converse when a run starts and ends', function () {
+        config(['converse.connections.synology-chat.status_message' => '처리 중입니다…']);
+
+        chatThread()->updateStatus();
+        chatThread()->updateStatus('Running search...');
+        chatThread()->clearStatus();
+        chatThread()->updateStatus();
+
+        expect(sentChatPayloads())->toHaveCount(2);
     });
 });
 

@@ -27,6 +27,7 @@ PSR-4: `Sejongtf\Converse\Synology\` → `src/`.
 | `src/Chat/ExternalApi.php` | `SYNO.Chat.External` v2 methods the driver uses |
 | `src/Chat/EventFactory.php` | Bot, button and slash command webhooks → `Message`, `Action`, `Command` |
 | `src/Chat/ButtonPosts.php` | Cache of posts with buttons; rewrites a clicked post and remembers its thread |
+| `src/Chat/StatusNotices.php` | Cache flag so a run posts the status message only once per thread |
 | `src/Chat/MarkdownRenderer.php`, `CardRenderer.php` | Markdown and cards → Chat text and button attachments |
 | `src/Chat/Concerns/ConfiguresSynologyChatBot.php` | `converse:setup` |
 
@@ -53,6 +54,10 @@ ChatPlus driver would live in `src/ChatPlus/` and add one line to `DRIVERS`.
   from queueing the event, so the driver dispatches the same `HandleInboundEvent` itself. Return
   `null` when the post is not cached: Chat rejects a rewrite without `text`. Caching after a send
   must not throw, or the send is retried and the message duplicated.
+- Chat has no typing indicator or bot reaction, so `updateStatus()` posts the connection's
+  `status_message`, which cannot be deleted. It posts once per run (`StatusNotices`, cleared on
+  `Idle`) and ignores string statuses, which Converse sends on every tool call. The default text
+  lives in the README's config block, not in code; a missing or empty value turns it off.
 - The driver name `synology-chat` is also the card renderer's platform key for `withRaw()` and
   `CallbackRegistry`, and part of the button-post cache key shared with laravel-synology 0.3.
   Renaming it breaks host config, raw cards and cached posts.

@@ -20,8 +20,10 @@ use Laravel\Converse\Contracts\Drivers\SupportsFindUsers;
 use Laravel\Converse\Contracts\Drivers\SupportsGetUsers;
 use Laravel\Converse\Contracts\Drivers\SupportsOpenDirectMessages;
 use Laravel\Converse\Contracts\Drivers\SupportsSendAttachments;
+use Laravel\Converse\Contracts\Drivers\SupportsUpdateStatuses;
 use Laravel\Converse\Contracts\Drivers\TreatsDirectMessagesAsMentions;
 use Laravel\Converse\Drivers\Driver;
+use Laravel\Converse\Enums\ThreadStatus;
 use Laravel\Converse\Exceptions\AttachmentException;
 use Laravel\Converse\Exceptions\DriverException;
 use Laravel\Converse\Jobs\HandleInboundEvent;
@@ -55,7 +57,7 @@ use Symfony\Component\HttpFoundation\Response;
  *
  * @see https://kb.synology.com/en-global/DSM/help/Chat/chat_integration?version=7
  */
-class SynologyChatDriver extends Driver implements KeysAccounts, ProvidesSetup, ReceivesWebhooks, SupportsCreateInlineResponses, SupportsDownloadAttachments, SupportsFindUsers, SupportsGetUsers, SupportsOpenDirectMessages, SupportsSendAttachments, TreatsDirectMessagesAsMentions
+class SynologyChatDriver extends Driver implements KeysAccounts, ProvidesSetup, ReceivesWebhooks, SupportsCreateInlineResponses, SupportsDownloadAttachments, SupportsFindUsers, SupportsGetUsers, SupportsOpenDirectMessages, SupportsSendAttachments, SupportsUpdateStatuses, TreatsDirectMessagesAsMentions
 {
     use ConfiguresSynologyChatBot;
 
@@ -140,6 +142,34 @@ class SynologyChatDriver extends Driver implements KeysAccounts, ProvidesSetup, 
 
             return $this->send($thread, ['text' => $text, 'file_url' => FileUrl::for($attachment, static::DRIVER)]);
         });
+    }
+
+    /**
+     * 처리를 시작할 때(`null`, `Thinking`) 연결 설정 `status_message` 의 문구를 그 Thread 에 보낸다.
+     *
+     * Chat 에는 봇 토큰으로 쓸 수 있는 타이핑 표시나 반응이 없어 게시물로 알린다. 지울 수 없는 게시물이므로
+     * 도구를 부를 때마다 오는 문자열 상태는 무시하고, 한 번 실행에 하나만 보낸다(`StatusNotices`). `Idle` 은
+     * 그 표시만 지운다. 문구가 설정되지 않았으면 아무것도 하지 않는다.
+     */
+    public function updateStatus(Thread $thread, ThreadStatus|string|null $status = null): void
+    {
+        $text = $this->statusMessage();
+
+        if ($text === null) {
+            return;
+        }
+
+        if ($status === ThreadStatus::Idle) {
+            $this->statusNotices()->release($thread);
+
+            return;
+        }
+
+        if (is_string($status) || ! $this->statusNotices()->claim($thread)) {
+            return;
+        }
+
+        $this->forThread($thread, fn (): SentMessage => $this->send($thread, ['text' => $text]));
     }
 
     /**
@@ -338,6 +368,22 @@ class SynologyChatDriver extends Driver implements KeysAccounts, ProvidesSetup, 
     protected function buttonPosts(): ButtonPosts
     {
         return new ButtonPosts($this->connection(), Value::string($this->config['cache_store'] ?? null));
+    }
+
+    protected function statusNotices(): StatusNotices
+    {
+        return new StatusNotices($this->connection(), Value::string($this->config['cache_store'] ?? null));
+    }
+
+    /**
+     * 처리를 시작할 때 보낼 문구. 기본 문구는 코드가 아니라 README 의 연결 설정 예시에 있다. 키가 없거나
+     * 비었거나 `false` 면 보내지 않는다.
+     */
+    protected function statusMessage(): ?string
+    {
+        $message = $this->config['status_message'] ?? null;
+
+        return is_string($message) ? Value::string($message) : null;
     }
 
     protected function botToken(): string

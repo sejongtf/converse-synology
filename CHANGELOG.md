@@ -6,6 +6,14 @@ include coordinated breaking changes in a patch release; check entries before up
 
 ## [Unreleased]
 
+### Added
+
+- Status messages: when Converse starts working on a message, the driver posts the connection's
+  `status_message` once, so users see that the bot is busy. Synology Chat has no typing indicator
+  or bot reaction. Step statuses, such as those sent on each tool call, are ignored. To turn it
+  on, add to the connection:
+  `'status_message' => env('SYNOLOGY_CHAT_STATUS_MESSAGE', '확인했습니다. 처리 중입니다…'),`
+
 ## [0.1.0] — 2026-12-10
 
 ### Added
